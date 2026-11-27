@@ -1,0 +1,8 @@
+streamlit
+pymongo
+boto3
+botocore
+pillow
+python-dotenv
+streamlit-js-eval
+tzdata
