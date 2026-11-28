@@ -70,7 +70,6 @@ class AWSServiceError(AttendanceAppError):
     def __init__(self, message: str = "AWS service error occurred. please try again later."):
         super().__init__(message, "AWS_ERROR")
 
-
 class AuthenticationError(AttendanceAppError):
     def __init__(self, message: str = "Invalid email or password."):
         super().__init__(message, "AUTH_FAILED")
