@@ -472,12 +472,9 @@ class AttendanceService:
         if not id_clean:
             return None
         try:
-            doc = self.registered_students.find_one({"id_no": id_clean}, {"_id": 0, "id_no": 1, "name": 1})
-            if doc:
-                return {"id_no": doc["id_no"], "name": doc["name"], "registered": True}
             card = self.id_cards.find_one({"id_no": id_clean}, {"_id": 0, "id_no": 1, "name": 1})
             if card:
-                return {"id_no": card["id_no"], "name": card["name"], "registered": False}
+                return {"id_no": card["id_no"], "name": card["name"], "registered": True}
         except PyMongoError:
             return None
         return None
@@ -522,64 +519,59 @@ class AttendanceService:
         return {"subject": session["subject"], "period": session["period"], "distance_m": round(dist, 1)}
   
     def mark_attendance(
-        self, id_no: str, name: str, raw_camera_bytes: bytes, session_code: str, 
+        self, id_no: str, name: str, raw_camera_bytes: bytes, session_code: str,
         student_lat: float | None, student_lon: float | None, gps_accuracy: float | None,
     ) -> dict:
         id_no_clean = id_no.strip().upper()
         if not id_no_clean or not name.strip():
-            raise NameMismatchError("Please enter both your ID No. and Name.") 
-  
+            raise IDCardMismatchError("Please enter both your ID No. and Name.")
+
         info = self._verify_session_and_location(session_code, student_lat, student_lon, gps_accuracy)
         subject, period = info["subject"], info["period"]
-  
+
         live_bytes = prepare_jpeg_bytes(raw_camera_bytes)
         self._validate_single_face(live_bytes)
-  
+
         try:
-            student = self.registered_students.find_one({"id_no": id_no_clean})
+            id_card = self.id_cards.find_one({"id_no": id_no_clean})
         except PyMongoError as exc:
-            raise DatabaseServiceError("Failed to fetch registered student record.") from exc 
-        if not student: 
-            raise StudentNotRegisteredError() 
-        if normalize_text(name) != normalize_text(student["name"]):
-            raise NameMismatchError("Entered Name does not match the registered ID record.")
-  
-        now_utc = datetime.now(timezone.utc) 
-        today_str = datetime.now(IST).strftime("%Y-%m-%d") 
-  
+            raise DatabaseServiceError("Failed to query ID-Card database.") from exc
+        if not id_card:
+            raise IDCardNotFoundError(f"ID No. '{id_no_clean}' not found in college ID-Card database.")
+        if normalize_text(name) != normalize_text(id_card["name"]):
+            raise IDCardMismatchError("Entered Name does not match the college ID-Card record.")
+
+        now_utc = datetime.now(timezone.utc)
+        today_str = datetime.now(IST).strftime("%Y-%m-%d")
+
         try:
-            if self.attendance_logs.find_one({"id_no": id_no_clean, "date": today_str, "period": period, 
-                "subject": subject}):
-                    raise DuplicateAttendanceError(f"Attendance already marked for {subject} ({period}) on {today_str}.")
+            if self.attendance_logs.find_one({"id_no": id_no_clean, "date": today_str, "period": period, "subject": subject}):
+                raise DuplicateAttendanceError(f"Attendance already marked for {subject} ({period}) on {today_str}.")
         except PyMongoError as exc:
-            raise DatabaseServiceError("Failed to check existing attendance.") from exc 
-  
-        similarity = self._compare_s3_with_bytes(student["last_realtime_s3_key"], live_bytes)
+            raise DatabaseServiceError("Failed to check existing attendance.") from exc
+
+        similarity = self._compare_s3_with_bytes(id_card["id_card_s3_key"], live_bytes)
         if similarity < self.similarity_threshold:
-            raise FaceMismatchError("Live face does not match your last uploaded real-time photo.")      
-  
-        new_key = f"realtime_faces/{sanitize_external_id(id_no_clean)}/{now_utc.strftime('%Y%m%dT%H%M%SZ')}.jpg"   
+            raise FaceMismatchError("Live face does not match the official college ID-Card photo.")
+
+        new_key = f"realtime_faces/{sanitize_external_id(id_no_clean)}/{now_utc.strftime('%Y%m%dT%H%M%SZ')}.jpg"
         self._upload_to_s3(new_key, live_bytes)
 
         try:
             self.attendance_logs.insert_one({
-                "id_no": id_no_clean, "name": student["name"], "date": today_str,
+                "id_no": id_no_clean, "name": id_card["name"], "date": today_str,
                 "period": period, "subject": subject, "distance_m": info["distance_m"],
                 "marked_at": now_utc, "similarity": round(similarity, 2),
                 "photo_s3_key": new_key, "status": "Present",
             })
-            self.registered_students.update_one(
-                {"id_no": id_no_clean}, {"$set": {"last_realtime_s3_key": new_key, "updated_at":         
-                now_utc}}
-            )
         except DuplicateKeyError as exc:
             raise DuplicateAttendanceError(f"Attendance already marked for {subject} ({period}) on {today_str}.") from exc
         except PyMongoError as exc:
-            raise DatabaseServiceError("Could not record attendance in MongoDB Atlas.") from exc         
-  
+            raise DatabaseServiceError("Could not record attendance in MongoDB Atlas.") from exc
+
         time_ist = now_utc.astimezone(IST).strftime("%H:%M")
         return {
-            "id_no": id_no_clean, "name": student["name"], "date": today_str,
+            "id_no": id_no_clean, "name": id_card["name"], "date": today_str,
             "time_ist": time_ist, "subject": subject, "period": period,
             "similarity": round(similarity, 2), "distance_m": info["distance_m"],
         }

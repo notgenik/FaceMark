@@ -148,7 +148,7 @@ div[data-testid="stButton"] > button { border-radius: 12px !important; font-weig
 div[data-testid="stButton"] > button div {
     width: auto !important; flex: 0 1 auto !important; display: inline-flex !important; align-items: center !important; }
 div[data-testid="stButton"] > button p { margin: 0 !important; }
-.st-key-nav_Attend button, .st-key-nav_Register button, .st-key-nav_Teacher button {
+.st-key-nav_Attend button, .st-key-nav_Teacher button {
     min-height: 40px !important; border-radius: 11px !important; font-size: 13.5px !important; padding: 0 8px !important; gap: 7px !important; }
 div[data-testid="stHorizontalBlock"]:has(.fm-admin-hdr) {
     background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
@@ -192,13 +192,6 @@ NAV_ICON_SPECS = {
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none">'
         '<path d="M11 6.5C11 6.36739 11.0527 6.24021 11.1464 6.14645C11.2402 6.05268 11.3674 6 11.5 6H12.5C12.6326 6 12.7598 6.05268 12.8536 6.14645C12.9473 6.24021 13 6.36739 13 6.5V7.5C13 7.63261 12.9473 7.75979 12.8536 7.85355C12.7598 7.94732 12.6326 8 12.5 8H11.5C11.3674 8 11.2402 7.94732 11.1464 7.85355C11.0527 7.75979 11 7.63261 11 7.5V6.5Z" fill="black"/>'
         '<path d="M3.5 0C3.63261 0 3.75979 0.0526784 3.85355 0.146447C3.94732 0.240215 4 0.367392 4 0.5V1H12V0.5C12 0.367392 12.0527 0.240215 12.1464 0.146447C12.2402 0.0526784 12.3674 0 12.5 0C12.6326 0 12.7598 0.0526784 12.8536 0.146447C12.9473 0.240215 13 0.367392 13 0.5V1H14C14.5304 1 15.0391 1.21071 15.4142 1.58579C15.7893 1.96086 16 2.46957 16 3V14C16 14.5304 15.7893 15.0391 15.4142 15.4142C15.0391 15.7893 14.5304 16 14 16H2C1.46957 16 0.960859 15.7893 0.585786 15.4142C0.210714 15.0391 0 14.5304 0 14V3C0 2.46957 0.210714 1.96086 0.585786 1.58579C0.960859 1.21071 1.46957 1 2 1H3V0.5C3 0.367392 3.05268 0.240215 3.14645 0.146447C3.24021 0.0526784 3.36739 0 3.5 0ZM1 4V14C1 14.2652 1.10536 14.5196 1.29289 14.7071C1.48043 14.8946 1.73478 15 2 15H14C14.2652 15 14.5196 14.8946 14.7071 14.7071C14.8946 14.5196 15 14.2652 15 14V4H1Z" fill="black"/></svg>',
-    ),
-    "nav_Register": (
-        18,
-        15,
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 16" fill="none">'
-        '<path d="M16.495 10.5014C14.66 10.4824 13.6365 10.6674 11.689 11.4629L11.311 10.5369C13.3745 9.69445 14.53 9.48095 16.505 9.50145L16.495 10.5014ZM11.689 9.46295C13.6365 8.66795 14.6605 8.48245 16.495 8.50145L16.505 7.50145C14.53 7.48095 13.375 7.69445 11.311 8.53695L11.689 9.46295ZM16.495 6.50145C14.66 6.48245 13.6365 6.66745 11.689 7.46295L11.311 6.53695C13.3745 5.69445 14.53 5.48095 16.505 5.50145L16.495 6.50145ZM15.25 3.99995V2.49995H16.25V3.99995H15.25ZM13.5 2.99995V4.49995H14.5V2.99995H13.5ZM11.75 4.99995V3.49995H12.75V4.99995H11.75ZM3.50501 10.5014C5.34001 10.4824 6.36351 10.6674 8.31101 11.4629L8.68901 10.5369C6.62551 9.69445 5.47001 9.48095 3.49501 9.50145L3.50501 10.5014ZM8.31101 9.46295C6.36351 8.66795 5.34001 8.48245 3.50501 8.50145L3.49501 7.50145C5.47001 7.48095 6.62501 7.69445 8.68901 8.53695L8.31101 9.46295ZM3.50501 6.50145C5.34001 6.48245 6.36351 6.66745 8.31101 7.46295L8.68901 6.53695C6.62551 5.69445 5.47001 5.48095 3.49501 5.50145L3.50501 6.50145ZM4.75001 3.99995V2.49995H3.75001V3.99995H4.75001ZM6.50001 2.99995V4.49995H5.50001V2.99995H6.50001ZM8.25001 4.99995V3.49995H7.25001V4.99995H8.25001Z" fill="black"/>'
-        '<path d="M19 1.49195C19.203 1.53661 19.4102 1.58445 19.6215 1.63545C19.7296 1.66163 19.8258 1.72348 19.8945 1.81102C19.9631 1.89856 20.0003 2.00669 20 2.11795V14.8874C20 15.2039 19.7085 15.4399 19.398 15.3809C16.2915 14.7884 14.198 14.7469 11.337 15.1809C11.2115 15.4277 11.0202 15.6349 10.7842 15.7796C10.5482 15.9243 10.2768 16.0009 10 16.0009C9.72319 16.0009 9.45177 15.9243 9.2158 15.7796C8.97982 15.6349 8.7885 15.4277 8.663 15.1809C5.8025 14.7469 3.708 14.7884 0.602004 15.3809C0.529024 15.3952 0.453791 15.3932 0.381678 15.3751C0.309565 15.3569 0.242353 15.323 0.184843 15.2759C0.127333 15.2288 0.0809452 15.1695 0.0489927 15.1023C0.0170403 15.0352 0.000312276 14.9618 3.66359e-06 14.8874V2.11845C-0.000424571 2.0071 0.0367007 1.89886 0.105381 1.81122C0.174061 1.72358 0.270284 1.66165 0.378504 1.63545C0.589837 1.58445 0.797004 1.53661 1 1.49195V1.26195C1 0.819446 1.2945 0.414946 1.742 0.301946C4.817 -0.471054 7.056 0.347946 9.6205 1.54045C9.7455 1.56611 9.872 1.59278 10 1.62045C10.128 1.59278 10.2547 1.56611 10.38 1.54045C12.944 0.347946 15.183 -0.471054 18.258 0.302446C18.471 0.356666 18.6598 0.48057 18.7942 0.65444C18.9287 0.82831 19.0011 1.04216 19 1.26195V1.49195ZM18 12.9839V1.26845C15.171 0.560946 13.1585 1.33595 10.5 2.58845V14.2094L10.5015 14.2104L10.5025 14.2109L10.507 14.2124H10.5085L10.5115 14.2114C12.966 13.1004 15.107 12.4699 17.973 12.9929C17.9771 12.9937 17.9813 12.9936 17.9853 12.9927C17.9894 12.9917 17.9932 12.9899 17.9965 12.9874L18 12.9839ZM9.4985 14.2104L9.5 14.2094V2.58845C6.8415 1.33645 4.829 0.560946 2 1.26845V12.9839L2.0035 12.9874C2.00685 12.9901 2.01072 12.992 2.01486 12.993C2.01899 12.9941 2.02331 12.9942 2.0275 12.9934C4.8925 12.4699 7.034 13.1004 9.4885 14.2109L9.4925 14.2124L9.4985 14.2104Z" fill-rule="evenodd" clip-rule="evenodd" fill="black"/></svg>',
     ),
     "nav_Teacher": (
         18,
@@ -400,8 +393,8 @@ if is_admin_route:
                 st.rerun()
     st.stop()
 
-# Clean 3-Tab Navigation
-if "nav" not in st.session_state or st.session_state["nav"] not in {"Attend", "Register", "Teacher"}:
+# Clean 2-Tab Navigation (Attend | Teacher)
+if "nav" not in st.session_state or st.session_state["nav"] not in {"Attend", "Teacher"}:
     st.session_state["nav"] = "Attend"
 
 page = st.session_state["nav"]
@@ -412,8 +405,8 @@ showing_receipt = (
     and bool(st.session_state.get("stu_id") and st.session_state.get("stu_name"))
 )
 if not showing_receipt:
-    nav_cols = st.columns(3)
-    for idx, (key, label) in enumerate([("Attend", "Attend"), ("Register", "Register"), ("Teacher", "Teacher")]):
+    nav_cols = st.columns(2)
+    for idx, (key, label) in enumerate([("Attend", "Attend"), ("Teacher", "Teacher")]):
         btn_type = "primary" if page == key else "secondary"
         if nav_cols[idx].button(label, type=btn_type, use_container_width=True, key=f"nav_{key}"):
             st.session_state["nav"] = key
@@ -559,38 +552,7 @@ if page == "Attend":
         render_student_history(service, saved_id)
 
 # ---------------------------------------------------------
-# 2. FIRST-TIME REGISTRATION
-# ---------------------------------------------------------
-elif page == "Register":
-    st.markdown(
-        '<div class="fm-card">'
-        '  <div class="fm-heading" style="margin-top:0;">Face Registration</div>'
-        '  <div class="fm-subtext">One-time setup linked to your college ID card.</div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    id_no = st.text_input("Student ID", placeholder="e.g. IAER/20XX/XXXX", key="reg_id")
-    name = st.text_input("Full Name", placeholder="As written on your ID card", key="reg_name")
-    camera_photo = st.camera_input("Take a clear, well-lit selfie", key="reg_cam")
-
-    if st.button("Complete Registration", type="primary", use_container_width=True):
-        if camera_photo is None:
-            st.error("Please capture your selfie first.")
-        else:
-            try:
-                with st.spinner("Matching with college ID record..."):
-                    res = service.register_first_time_student(id_no, name, camera_photo.getvalue())
-                st.session_state["stu_id"] = res["id_no"]
-                st.session_state["stu_name"] = res["name"]
-                st.session_state["editing_id"] = False
-                st.success(f"Registered {res['name']}! Switch to the Attend tab to mark attendance.")
-            except AttendanceAppError as err:
-                st.error(err.message)
-            except Exception:
-                st.error("Registration failed. Please try again.")
-
-# ---------------------------------------------------------
-# 3. TEACHER PORTAL
+# 2. TEACHER PORTAL
 # ---------------------------------------------------------
 elif page == "Teacher":
     teacher = st.session_state.get("teacher")
