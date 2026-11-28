@@ -11,7 +11,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 from dotenv import load_dotenv
 from PIL import Image
-from streamlit_js_eval import get_geolocation, streamlit_js_eval
+from streamlit_js_eval import streamlit_js_eval
 
 from exceptions import AttendanceAppError
 from services import IST, AttendanceService
@@ -245,6 +245,25 @@ def to_thumb_b64(raw_bytes: bytes) -> str:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def get_high_accuracy_location(key: str) -> dict | None:
+    """Request high-accuracy browser GPS (with coarse fallback on timeout)."""
+    js = (
+        "new Promise((resolve) => {"
+        "  if (!navigator.geolocation) { resolve({error: {code: 0, message: 'No geolocation'}}); return; }"
+        "  const pick = (p) => resolve({coords: {"
+        "    latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy"
+        "  }});"
+        "  const fail = (e) => resolve({error: {code: e.code, message: e.message}});"
+        "  navigator.geolocation.getCurrentPosition(pick, (err) => {"
+        "    if (err.code === 3) {"
+        "      navigator.geolocation.getCurrentPosition(pick, fail, {enableHighAccuracy: false, timeout: 5000, maximumAge: 30000});"
+        "    } else { fail(err); }"
+        "  }, {enableHighAccuracy: true, timeout: 10000, maximumAge: 5000});"
+        "})"
+    )
+    return streamlit_js_eval(js_expressions=js, want_output=True, key=key)
+
+
 def render_logs_view(service: AttendanceService, key_prefix: str) -> None:
     subj = st.text_input("Filter by Subject", placeholder="e.g. CS-101", key=f"{key_prefix}_subj")
     logs = service.get_attendance_logs(subject=subj)
@@ -416,7 +435,7 @@ if not showing_receipt:
 # 1. ATTEND SCREEN (PROGRESSIVE 2-STEP FLOW)
 # ---------------------------------------------------------
 if page == "Attend":
-    loc = get_geolocation()
+    loc = get_high_accuracy_location("loc_attend")
     lat = lon = acc = None
     if loc and "coords" in loc:
         lat, lon, acc = loc["coords"]["latitude"], loc["coords"]["longitude"], loc["coords"]["accuracy"]
@@ -603,7 +622,7 @@ elif page == "Teacher":
                 radius = c5.number_input("Radius (m)", 20, 200, int(os.getenv("GEOFENCE_RADIUS_METERS", "80")))
                 ttl = c6.number_input("Code TTL (sec)", 20, 180, int(os.getenv("SESSION_CODE_TTL_SECONDS", "60")))
 
-            t_loc = get_geolocation()
+            t_loc = get_high_accuracy_location("loc_teacher")
             c_lat = float(t_loc["coords"]["latitude"]) if t_loc and "coords" in t_loc else (float(os.getenv("CLASSROOM_LAT")) if os.getenv("CLASSROOM_LAT") else None)
             c_lon = float(t_loc["coords"]["longitude"]) if t_loc and "coords" in t_loc else (float(os.getenv("CLASSROOM_LON")) if os.getenv("CLASSROOM_LON") else None)
 
