@@ -237,6 +237,43 @@ class AttendanceService:
             logger.exception("Failed to save ID-card record")
             raise DatabaseServiceError("Could not save ID-Card record to MongoDB Atlas.") from exc
 
+    def list_id_cards(self, search: str = "", limit: int = 200) -> list[dict]:
+        """List saved college ID-card records filtered by ID number or student name."""
+        term = search.strip()
+        query: dict = {}
+        if term:
+            rx = {"$regex": re.escape(term), "$options": "i"}
+            query = {"$or": [{"id_no": rx}, {"name": rx}]}
+        try:
+            return list(
+                self.id_cards.find(query, {"_id": 0}).sort("id_no", ASCENDING).limit(limit)
+            )
+        except PyMongoError as exc:
+            logger.exception("Failed to list ID-card records")
+            raise DatabaseServiceError("Could not load ID-Card records from MongoDB Atlas.") from exc
+
+    def delete_id_card(self, id_no: str) -> bool:
+        """Delete a college ID-card record and its stored S3 photo."""
+        id_no_clean = id_no.strip().upper()
+        if not id_no_clean:
+            return False
+        try:
+            doc = self.id_cards.find_one({"id_no": id_no_clean}, {"_id": 0, "id_card_s3_key": 1})
+            if not doc:
+                return False
+            s3_key = doc.get("id_card_s3_key", "")
+            if s3_key:
+                try:
+                    self.s3.delete_object(Bucket=self.s3_bucket, Key=s3_key)
+                except (ClientError, BotoCoreError) as exc:
+                    logger.warning("Failed to delete S3 ID photo %s: %s", s3_key, exc)
+            res = self.id_cards.delete_one({"id_no": id_no_clean})
+            self.registered_students.delete_one({"id_no": id_no_clean})
+            return res.deleted_count > 0
+        except PyMongoError as exc:
+            logger.exception("Failed to delete ID-card record")
+            raise DatabaseServiceError("Could not delete ID-Card record from MongoDB Atlas.") from exc
+
     #2. STUDENT: FIRST-TIME FACE REGISTRATION
 
     def register_first_time_student(
@@ -364,6 +401,36 @@ class AttendanceService:
             raise DatabaseServiceError("Could not save teacher account to MongoDB Atlas.") from exc
 
         return {"name": name_clean, "email": email_clean, "department": dept_clean}
+
+    def list_teachers(self, search: str = "", limit: int = 200) -> list[dict]:
+        """List saved teacher accounts without exposing password hashes."""
+        term = search.strip()
+        query: dict = {}
+        if term:
+            rx = {"$regex": re.escape(term), "$options": "i"}
+            query = {"$or": [{"name": rx}, {"email": rx}, {"department": rx}]}
+        try:
+            return list(
+                self.teachers.find(query, {"_id": 0, "password_hash": 0})
+                .sort("name", ASCENDING)
+                .limit(limit)
+            )
+        except PyMongoError as exc:
+            logger.exception("Failed to list teacher accounts")
+            raise DatabaseServiceError("Could not load teacher accounts from MongoDB Atlas.") from exc
+
+    def delete_teacher(self, email: str) -> bool:
+        """Delete a teacher account and revoke any active login sessions."""
+        email_clean = email.strip().lower()
+        if not email_clean:
+            return False
+        try:
+            self.teacher_sessions.delete_many({"email": email_clean})
+            res = self.teachers.delete_one({"email": email_clean})
+            return res.deleted_count > 0
+        except PyMongoError as exc:
+            logger.exception("Failed to delete teacher account")
+            raise DatabaseServiceError("Could not delete teacher account from MongoDB Atlas.") from exc
 
     def authenticate_teacher(self, email: str, password: str) -> dict:
         email_clean = email.strip().lower()

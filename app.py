@@ -283,6 +283,67 @@ def render_logs_view(service: AttendanceService, key_prefix: str) -> None:
     st.download_button("Export CSV", buf.getvalue(), "attendance_logs.csv", "text/csv", key=f"{key_prefix}_dl", use_container_width=True)
 
 
+def render_admin_directory(
+    title: str,
+    key_prefix: str,
+    search_placeholder: str,
+    fetch_fn,
+    display_cols: list[str],
+    format_label,
+    get_id,
+    delete_fn,
+    delete_label: str,
+    empty_msg: str,
+) -> None:
+    """Render searchable table and confirmed delete action for Admin directory tabs."""
+    st.markdown(f'<div class="fm-section-label">{html.escape(title)}</div>', unsafe_allow_html=True)
+    flash = st.session_state.pop(f"{key_prefix}_msg", None)
+    if flash:
+        st.success(flash)
+
+    query = st.text_input("Search", placeholder=search_placeholder, key=f"{key_prefix}_search")
+    try:
+        rows = fetch_fn(query)
+    except AttendanceAppError as err:
+        st.error(err.message)
+        return
+
+    if not rows:
+        st.info(empty_msg)
+        return
+
+    df = pd.DataFrame(rows)
+    cols = [c for c in display_cols if c in df.columns]
+    st.caption(f"{len(rows)} record(s)")
+    st.dataframe(df[cols], use_container_width=True, hide_index=True)
+
+    if st.session_state.pop(f"{key_prefix}_reset_confirm", False):
+        st.session_state[f"{key_prefix}_confirm"] = False
+        st.session_state.pop(f"{key_prefix}_pick", None)
+
+    pick_idx = st.selectbox(
+        "Select record",
+        options=range(len(rows)),
+        format_func=lambda i: format_label(rows[i]),
+        key=f"{key_prefix}_pick",
+    )
+    target_id = get_id(rows[pick_idx])
+    confirmed = st.checkbox(f"Confirm deleting {target_id}", key=f"{key_prefix}_confirm")
+    if st.button(delete_label, key=f"{key_prefix}_del", use_container_width=True):
+        if not confirmed:
+            st.warning("Check the confirmation box first.")
+        else:
+            try:
+                if delete_fn(target_id):
+                    st.session_state[f"{key_prefix}_reset_confirm"] = True
+                    st.session_state[f"{key_prefix}_msg"] = f"Deleted {target_id}."
+                    st.rerun()
+                else:
+                    st.error("Record not found.")
+            except AttendanceAppError as err:
+                st.error(err.message)
+
+
 def render_student_history(service: AttendanceService, student_id: str) -> None:
     if not student_id:
         return
@@ -394,6 +455,18 @@ if is_admin_route:
                         st.success(f"Saved ID record for {c_id.strip().upper()}.")
                     except AttendanceAppError as err:
                         st.error(err.message)
+            render_admin_directory(
+                title="Saved ID Cards",
+                key_prefix="adm_ids",
+                search_placeholder="Search by ID No. or Name",
+                fetch_fn=service.list_id_cards,
+                display_cols=["id_no", "name", "department", "batch", "email"],
+                format_label=lambda r: f"{r['id_no']} — {r['name']}",
+                get_id=lambda r: r["id_no"],
+                delete_fn=service.delete_id_card,
+                delete_label="Delete Selected ID Card",
+                empty_msg="No ID-card records found.",
+            )
 
         with tab_teacher:
             t_name = st.text_input("Full Name", key="new_t_name")
@@ -406,6 +479,18 @@ if is_admin_route:
                     st.success(f"Added {saved['name']}.")
                 except AttendanceAppError as err:
                     st.error(err.message)
+            render_admin_directory(
+                title="Saved Teachers",
+                key_prefix="adm_teachers",
+                search_placeholder="Search by Name, Email, or Department",
+                fetch_fn=service.list_teachers,
+                display_cols=["name", "email", "department"],
+                format_label=lambda r: f"{r['name']} ({r['email']})",
+                get_id=lambda r: r["email"],
+                delete_fn=service.delete_teacher,
+                delete_label="Remove Selected Teacher",
+                empty_msg="No teacher accounts found.",
+            )
 
         with tab_logs:
             render_logs_view(service, "admin")
