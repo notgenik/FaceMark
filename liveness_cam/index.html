@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    body {
+      margin: 0;
+      background: transparent;
+      color: #E7EDF2;
+    }
+    .box {
+      background: #1D252E;
+      border: 1.5px dashed #2B3641;
+      border-radius: 16px;
+      padding: 12px;
+      text-align: center;
+    }
+    .pill {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(52, 179, 166, 0.16);
+      color: #34B3A6;
+      border: 1px solid rgba(52, 179, 166, 0.45);
+      margin-bottom: 10px;
+    }
+    .pill.ok {
+      background: #1B2E25;
+      color: #5BC889;
+      border-color: #2F5A43;
+    }
+    .pill.warn {
+      background: #33281A;
+      color: #E8A54B;
+      border-color: #5E4524;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 3 / 4;
+      margin: 0 auto 10px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #151B22;
+      border: 1px solid #2B3641;
+    }
+    video,
+    img.preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    video {
+      transform: scaleX(-1);
+    }
+    img.preview {
+      display: none;
+    }
+    .oval {
+      position: absolute;
+      inset: 14% 18%;
+      border: 2.5px dashed #34B3A6;
+      border-radius: 50%;
+      pointer-events: none;
+      transition: border-color 0.2s ease;
+    }
+    .oval.ok {
+      border-color: #5BC889;
+      border-style: solid;
+    }
+    button.btn {
+      width: 100%;
+      min-height: 44px;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      background: #34B3A6;
+      color: #06201E;
+      cursor: pointer;
+      transition: transform 0.16s ease, filter 0.2s ease;
+    }
+    button.btn:active {
+      transform: scale(0.97);
+    }
+    button.btn.sec {
+      background: #151B22;
+      color: #E7EDF2;
+      border: 1px solid #2B3641;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div id="status" class="pill">Tap below to start live check</div>
+    <div class="stage">
+      <video id="vid" autoplay playsinline muted></video>
+      <img id="prev" class="preview" alt="Captured live selfie" />
+      <div id="oval" class="oval"></div>
+    </div>
+    <button id="startBtn" class="btn" type="button">Start Live Face Check</button>
+    <button id="retryBtn" class="btn sec" type="button" style="display:none;">Retake Live Check</button>
+  </div>
+  <canvas id="cap" style="display:none;"></canvas>
+
+  <script type="module">
+    import {
+      FilesetResolver,
+      FaceLandmarker,
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+    const PROMPTS = {
+      blink: "Blink both eyes clearly",
+      turn_left: "Turn head slightly left, then look straight",
+      turn_right: "Turn head slightly right, then look straight",
+      smile: "Give a clear smile, then relax",
+    };
+
+    let args = { challenge: "blink", nonce: "" };
+    let landmarker = null;
+    let stream = null;
+    let raf = null;
+    let phase = "idle";
+    let actionDone = false;
+    let blinkClosed = false;
+    let lastNonce = "";
+
+    const vid = document.getElementById("vid");
+    const prev = document.getElementById("prev");
+    const oval = document.getElementById("oval");
+    const statusEl = document.getElementById("status");
+    const startBtn = document.getElementById("startBtn");
+    const retryBtn = document.getElementById("retryBtn");
+
+    function send(type, data) {
+      window.parent.postMessage({ isStreamlitMessage: true, type, ...data }, "*");
+    }
+
+    function resize() {
+      send("streamlit:setFrameHeight", { height: document.body.scrollHeight + 4 });
+    }
+
+    function setStatus(msg, cls = "") {
+      statusEl.textContent = msg;
+      statusEl.className = cls ? `pill ${cls}` : "pill";
+      resize();
+    }
+
+    function stopCam() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = null;
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+    }
+
+    async function initModel() {
+      if (landmarker) return;
+      setStatus("Loading face scanner...");
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+      const modelUrl =
+        "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+      try {
+        landmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
+          runningMode: "VIDEO",
+          numFaces: 2,
+          outputFaceBlendshapes: true,
+        });
+      } catch {
+        landmarker = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
+          runningMode: "VIDEO",
+          numFaces: 2,
+          outputFaceBlendshapes: true,
+        });
+      }
+    }
+
+    async function startCheck() {
+      stopCam();
+      actionDone = false;
+      blinkClosed = false;
+      prev.style.display = "none";
+      vid.style.display = "block";
+      oval.classList.remove("ok");
+      startBtn.style.display = "none";
+      retryBtn.style.display = "none";
+
+      try {
+        await initModel();
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        vid.srcObject = stream;
+        await vid.play();
+        phase = "running";
+        setStatus(PROMPTS[args.challenge] || PROMPTS.blink);
+        loop();
+      } catch {
+        setStatus("Camera permission denied or unavailable", "warn");
+        startBtn.style.display = "block";
+      }
+    }
+
+    function captureAndSend() {
+      const cap = document.getElementById("cap");
+      cap.width = vid.videoWidth || 640;
+      cap.height = vid.videoHeight || 480;
+      cap.getContext("2d").drawImage(vid, 0, 0, cap.width, cap.height);
+
+      const dataUrl = cap.toDataURL("image/jpeg", 0.9);
+      stopCam();
+      phase = "done";
+      vid.style.display = "none";
+      prev.src = dataUrl;
+      prev.style.display = "block";
+      oval.classList.add("ok");
+      retryBtn.style.display = "block";
+      setStatus("Liveness verified — tap Mark attendance", "ok");
+
+      send("streamlit:setComponentValue", {
+        value: {
+          image_b64: dataUrl.split(",")[1],
+          challenge: args.challenge,
+          nonce: args.nonce,
+          liveness_passed: true,
+        },
+      });
+    }
+
+    function loop() {
+      if (phase !== "running") return;
+      if (vid.readyState < 2) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+
+      const res = landmarker.detectForVideo(vid, performance.now());
+      const faces = res.faceLandmarks || [];
+
+      if (faces.length === 0) {
+        actionDone = false;
+        blinkClosed = false;
+        setStatus("Center 1 face inside the oval", "warn");
+      } else if (faces.length > 1) {
+        actionDone = false;
+        blinkClosed = false;
+        setStatus("Only 1 person allowed in frame", "warn");
+      } else {
+        const lm = faces[0];
+        const bs = Object.fromEntries(
+          (res.faceBlendshapes?.[0]?.categories || []).map((c) => [c.categoryName, c.score])
+        );
+        const faceWidth = Math.abs(lm[454].x - lm[234].x);
+        const yawRel = (lm[1].x - lm[234].x) / Math.max(0.01, lm[454].x - lm[234].x);
+        const centered = yawRel >= 0.42 && yawRel <= 0.58;
+        const eyesOpen = (bs.eyeBlinkLeft || 0) < 0.3 && (bs.eyeBlinkRight || 0) < 0.3;
+
+        if (faceWidth < 0.16) {
+          actionDone = false;
+          blinkClosed = false;
+          setStatus("Move a bit closer to the camera", "warn");
+        } else if (!actionDone) {
+          setStatus(PROMPTS[args.challenge] || PROMPTS.blink);
+          if (args.challenge === "blink") {
+            if ((bs.eyeBlinkLeft || 0) > 0.45 && (bs.eyeBlinkRight || 0) > 0.45) {
+              blinkClosed = true;
+            } else if (blinkClosed && (bs.eyeBlinkLeft || 0) < 0.25 && (bs.eyeBlinkRight || 0) < 0.25) {
+              actionDone = true;
+            }
+          } else if (args.challenge === "turn_left" && yawRel > 0.65) {
+            actionDone = true;
+          } else if (args.challenge === "turn_right" && yawRel < 0.35) {
+            actionDone = true;
+          } else if (
+            args.challenge === "smile" &&
+            ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) / 2 > 0.45
+          ) {
+            actionDone = true;
+          }
+        } else if (centered && eyesOpen) {
+          captureAndSend();
+          return;
+        } else {
+          setStatus("Great! Now look straight with eyes open", "ok");
+        }
+      }
+
+      raf = requestAnimationFrame(loop);
+    }
+
+    startBtn.onclick = startCheck;
+    retryBtn.onclick = () => {
+      send("streamlit:setComponentValue", { value: null });
+      startCheck();
+    };
+
+    window.addEventListener("beforeunload", stopCam);
+    window.addEventListener("message", (ev) => {
+      if (ev.data?.type !== "streamlit:render") return;
+      args = ev.data.args || args;
+      if (args.nonce && args.nonce !== lastNonce) {
+        lastNonce = args.nonce;
+        if (phase === "done") {
+          phase = "idle";
+          prev.style.display = "none";
+          vid.style.display = "block";
+          oval.classList.remove("ok");
+          retryBtn.style.display = "none";
+          startBtn.style.display = "block";
+          setStatus("Tap below to start live check");
+        }
+      }
+      resize();
+    });
+
+    send("streamlit:componentReady", { apiVersion: 1 });
+    setTimeout(resize, 100);
+  </script>
+</body>
+</html>

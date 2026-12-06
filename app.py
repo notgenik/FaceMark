@@ -3,6 +3,7 @@ import html
 import io
 import json
 import os
+import secrets
 from datetime import datetime
 from urllib.parse import quote
 
@@ -15,6 +16,7 @@ from streamlit_js_eval import streamlit_js_eval
 
 from exceptions import AttendanceAppError
 from services import IST, AttendanceService
+from liveness_cam import liveness_camera
 
 load_dotenv(override=True)
 st.set_page_config(
@@ -510,6 +512,7 @@ if page == "Attend":
         if c_edit.button("Switch", use_container_width=True):
             st.session_state["editing_id"] = True
             st.session_state.pop("last_checkin", None)
+            st.session_state.pop("liveness_token", None)
             st.rerun()
 
         # Step 2: Check-in or Receipt
@@ -540,14 +543,26 @@ if page == "Attend":
         else:
             st.markdown('<div class="fm-section-label">Check in</div>', unsafe_allow_html=True)
             session_code = st.text_input("6-Digit Class Code", max_chars=6, placeholder="Code shown by teacher")
-            camera_photo = st.camera_input("Center your face in the frame")
+            if "liveness_token" not in st.session_state:
+                st.session_state["liveness_token"] = (
+                    secrets.choice(["blink", "turn_left", "turn_right", "smile"]),
+                    secrets.tokens_hex(6),
+                )
+            challenge, nonce = st.session_state["liveness_token"]
+            live_res = liveness_camera(challenge=challenge, nonce=nonce, key="att_liveness_cam")
 
             if st.button("Mark attendance", type="primary", use_container_width=True):
-                if camera_photo is None:
-                    st.error("Please take a selfie first.")
+                if not (
+                    isinstance(live_res, dict)
+                    and live_res.get("liveness_passed")
+                    and live_res.get("challenge") == challenge
+                    and live_res.get("nonce") == nonce
+                    and live_res.get("image_b64")
+                ):
+                    st.error("Please complete the live face check first.")
                 else:
                     try:
-                        raw_bytes = camera_photo.getvalue()
+                        raw_bytes = base64.b64decode(live_res["image_b64"])
                         with st.spinner("Checking your face and location..."):
                             res = service.mark_attendance(
                                 id_no=saved_id,
@@ -562,6 +577,7 @@ if page == "Attend":
                             **res,
                             "photo_b64": to_thumb_b64(raw_bytes),
                         }
+                        st.session_state.pop("liveness_token", None)
                         st.rerun()
                     except AttendanceAppError as err:
                         st.error(err.message)
