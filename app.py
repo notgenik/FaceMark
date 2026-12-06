@@ -546,7 +546,7 @@ if page == "Attend":
             if "liveness_token" not in st.session_state:
                 st.session_state["liveness_token"] = (
                     secrets.choice(["blink", "turn_left", "turn_right", "smile"]),
-                    secrets.tokens_hex(6),
+                    secrets.token_hex(6),
                 )
             challenge, nonce = st.session_state["liveness_token"]
             live_res = liveness_camera(challenge=challenge, nonce=nonce, key="att_liveness_cam")
