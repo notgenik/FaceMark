@@ -635,7 +635,8 @@ elif page == "Teacher":
 
             with st.expander("Advanced settings"):
                 c5, c6 = st.columns(2)
-                radius = c5.number_input("Radius (m)", 20, 200, int(os.getenv("GEOFENCE_RADIUS_METERS", "80")))
+                default_radius = min(10, max(2, int(os.getenv("GEOFENCE_RADIUS_METERS", "10"))))
+                radius = c5.number_input("Radius (m)", 2, 10, default_radius)
                 ttl = c6.number_input("Code TTL (sec)", 20, 180, int(os.getenv("SESSION_CODE_TTL_SECONDS", "60")))
 
             t_loc = get_high_accuracy_location("loc_teacher")
